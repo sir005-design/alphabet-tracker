@@ -37,9 +37,9 @@
         }
         .flashcard-container { @apply flex flex-col items-center justify-center h-full; }
         .flashcard { 
-            @apply bg-white p-8 rounded-lg shadow-xl font-bold text-blue-700 flex items-center justify-center mb-6 engtress-font; 
-            min-width: 50px; 
-            min-height: 50px; 
+            @apply bg-white p-8 rounded-lg shadow-xl text-blue-700 flex flex-col items-center justify-center mb-6 text-center; 
+            min-width: 250px; 
+            min-height: 250px; 
         }
 
         .category-pill { @apply text-xs md:text-sm px-3 py-1 rounded-full font-semibold bg-gray-100 text-gray-600 hover:bg-blue-200 hover:text-blue-800 transition-colors duration-200 cursor-pointer; }
@@ -224,7 +224,9 @@
                 </div>
             </div>
             <div id="flashcard-container" class="flex flex-grow items-center justify-center">
-                <div id="flashcard" class="flashcard text-[60px] md:text-[120px] engtress-font select-none">A</div>
+                <div id="flashcard" class="flashcard select-none w-full">
+                    <!-- 圖片會顯示在這裡 -->
+                </div>
             </div>
             <div class="flex flex-col space-y-4">
                 <div class="flex space-x-4">
@@ -284,32 +286,28 @@
 
             // =================================================================
             // 【重要】請在此處填入您的 Firebase 設定
-            // 1. 前往 Firebase Console (https://console.firebase.google.com/)
-            // 2. 建立專案 -> 專案設定 -> 一般 -> 下方的 SDK 設定與配置
-            // 3. 複製內容並取代下方的物件
+            // 記得覆蓋這段，填入您的 apiKey, projectId 等資料
             // =================================================================
             const userFirebaseConfig = {
-apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
+  apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
   authDomain: "alphabet-e8aaf.firebaseapp.com",
   projectId: "alphabet-e8aaf",
   storageBucket: "alphabet-e8aaf.firebasestorage.app",
   messagingSenderId: "792965395547",
   appId: "1:792965395547:web:45e00e270e42ee985abb7e",
-  measurementId: "G-KE3W12FLZF"            
-};
+  measurementId: "G-KE3W12FLZF"
+            };
 
-            // 系統偵測與初始化邏輯 (讓此程式碼在預覽與您的電腦上都能運作)
+            // 系統偵測與初始化邏輯
             let firebaseConfig;
-            let appId = 'default-class-tracker'; // 您可以自訂這個 ID 用來區分不同應用程式資料
+            let appId = 'default-class-tracker'; 
             let initialAuthToken = null;
 
             if (typeof __firebase_config !== 'undefined') {
-                // 這是預覽環境的自動設定 (請勿修改此區塊)
                 firebaseConfig = JSON.parse(__firebase_config);
                 appId = typeof __app_id !== 'undefined' ? __app_id : appId;
                 initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
             } else {
-                // 這是您電腦上的設定，會使用上面 userFirebaseConfig 的內容
                 firebaseConfig = userFirebaseConfig;
             }
 
@@ -354,7 +352,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
             const closePracticeButton = document.getElementById('close-practice-button');
             const quizCategoryButtons = document.querySelectorAll('.quiz-category-button');
 
-            // 自訂的模態視窗元素
             const addClassModal = document.getElementById('add-class-modal');
             const newClassNameInput = document.getElementById('new-class-name-input');
             const confirmAddClassButton = document.getElementById('confirm-add-class-button');
@@ -371,7 +368,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
             const confirmYesButton = document.getElementById('confirm-yes-button');
             const confirmNoButton = document.getElementById('confirm-no-button');
 
-            // New Letter Selection Modal
             const letterSelectionModal = document.getElementById('letter-selection-modal');
             const selectionModalTitle = document.getElementById('selection-modal-title');
             const letterGrid = document.getElementById('letter-grid');
@@ -380,7 +376,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
             const cancelSelectionModalButton = document.getElementById('cancel-selection-button-modal');
             const saveSelectionModalButton = document.getElementById('save-selection-button-modal');
 
-            // 錯誤類別定義，以確保順序
             const errorCategories = {
                 pronunciation_capital_name: { zh: '念大寫字母名', type: 'capital', mode: 'quiz' },
                 pronunciation_lowercase_name: { zh: '念小寫字母名', type: 'lowercase', mode: 'quiz' },
@@ -406,6 +401,30 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
 
             let currentUser = null;
             let isAuthReady = false;
+
+            // --- 新增：顯示 Firebase Storage 圖片的邏輯 ---
+            function updateFlashcardDisplay(letter) {
+                // 這裡填入您的 Firebase Storage Bucket ID
+                const storageBucketId = 'alphabet-e8aaf.firebasestorage.app'; 
+                
+                // 判斷是大寫還是小寫，組成對應的檔名 (例如: 大寫A.jpg 或 小寫a.jpg)
+                let expectedFileName = '';
+                if (letter === letter.toUpperCase()) {
+                    expectedFileName = `大寫${letter}.jpg`;
+                } else {
+                    expectedFileName = `小寫${letter}.jpg`;
+                }
+
+                // 產生正確的圖片網址 (使用 encodeURIComponent 處理中文檔名)
+                const imgUrl = `https://firebasestorage.googleapis.com/v0/b/${storageBucketId}/o/letters%2F${encodeURIComponent(expectedFileName)}?alt=media`;
+
+                // 錯誤處理：如果圖片載入失敗，顯示提示訊息
+                const errorHtml = `this.onerror=null; this.parentElement.innerHTML='<div class=\\'flex flex-col items-center\\'><span class=\\'text-2xl text-red-500 mb-2 font-bold\\'>找不到圖片</span><span class=\\'text-lg text-gray-500\\'>請確認上傳的檔名是否為:<br><b>${expectedFileName}</b></span></div>';`;
+
+                // 更新字卡內容為圖片
+                // 【替換成這行】
+flashcard.innerHTML = `<img src="${imgUrl}" alt="${letter}" class="w-full h-[40vh] md:h-[50vh] object-contain mx-auto block drop-shadow-md rounded-lg" onerror="${errorHtml}">`;
+            }
 
             // Firebase 認證監聽器
             onAuthStateChanged(auth, async (user) => {
@@ -459,14 +478,12 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 });
             }
 
-            // 顯示通用模態視窗
             function showMessage(title, message) {
                 messageModalTitle.textContent = title;
                 messageModalContent.textContent = message;
                 messageModal.classList.remove('hidden');
             }
 
-            // 顯示確認模態視窗
             function showConfirm(title, message) {
                 return new Promise((resolve) => {
                     confirmModalTitle.textContent = title;
@@ -504,7 +521,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 return color;
             }
 
-            // 渲染班級選擇下拉選單
             function renderClassSelect() {
                 classSelect.innerHTML = '<option value="">選擇班級</option>';
                 Object.keys(allClasses).forEach(classId => {
@@ -516,7 +532,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 });
             }
             
-            // 切換班級
             function switchClass(classId) {
                 currentClassId = classId;
                 if (classId && allClasses[classId]) {
@@ -546,7 +561,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 updateButtonStates();
             }
 
-            // 渲染所有學生的卡片
             function renderAllStudents() {
                 studentListDiv.innerHTML = '';
                 const currentClass = allClasses[currentClassId];
@@ -559,7 +573,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 }
             }
             
-            // 渲染單個學生卡片
             function renderStudentCard(student) {
                 const studentCard = document.createElement('div');
                 studentCard.id = `student-${student.id}`;
@@ -592,7 +605,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 const buttonContainer = document.createElement('div');
                 buttonContainer.className = 'flex flex-wrap gap-2 mt-2';
                 
-                // 動態生成所有按鈕
                 Object.keys(errorCategories).forEach(categoryKey => {
                     const btn = document.createElement('button');
                     btn.className = 'student-card-category-button';
@@ -608,24 +620,20 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 studentListDiv.appendChild(studentCard);
             }
 
-            // Start Quiz Button in Detail Modal
             startQuizButton.addEventListener('click', () => {
                 studentDetailModal.classList.add('hidden');
                 openQuizModal(currentStudentForSelection);
             });
             
-            // Start Practice Errors Button in Detail Modal
             practiceErrorsButton.addEventListener('click', () => {
                 studentDetailModal.classList.add('hidden');
                 startPracticeMode(currentStudentForSelection);
             });
             
-            // Start Global Practice Mode
             globalPracticeButton.addEventListener('click', () => {
                 startGlobalPracticeMode();
             });
             
-            // 處理答題正確
             correctButton.addEventListener('click', () => {
                 if (practiceModal.dataset.mode === 'quiz') {
                      nextQuizLetter();
@@ -642,16 +650,14 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 }
             });
             
-            // 處理答題錯誤
             incorrectButton.addEventListener('click', async () => {
                 const currentLetter = quizLetters[currentQuizIndex];
                 
-                // 視覺回饋：閃爍卡片背景
                 flashcard.style.transition = 'background-color 0.2s ease-in-out';
-                flashcard.style.backgroundColor = '#fca5a5'; // Tailwind's red-300
+                flashcard.style.backgroundColor = '#fca5a5'; 
                 
                 setTimeout(async () => {
-                    flashcard.style.backgroundColor = ''; // 重設背景顏色
+                    flashcard.style.backgroundColor = ''; 
                     flashcard.style.transition = '';
 
                     if (practiceModal.dataset.mode === 'quiz') {
@@ -660,8 +666,7 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                         await updateLetterErrors(currentQuizStudent.id, currentQuizCategory, selectedLetters);
                         nextQuizLetter();
                     } else if (practiceModal.dataset.mode === 'practice') {
-                        // 記錄錯誤次數並將字母放回清單
-                        let categoryToUpdate = 'pronunciation_capital_name'; // 預設類別
+                        let categoryToUpdate = 'pronunciation_capital_name'; 
                         for (const cat of Object.keys(errorCategories)) {
                             if ((currentQuizStudent.errors[cat] || {})[currentLetter] > 0) {
                                 categoryToUpdate = cat;
@@ -672,23 +677,20 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                         selectedLetters.add(currentLetter);
                         await updateLetterErrors(currentQuizStudent.id, categoryToUpdate, selectedLetters);
                         
-                        // 將字母重新插入到清單中，確保使用者之後會再次遇到
                         const reinsertIndex = currentQuizIndex + 1 + Math.floor(Math.random() * (quizLetters.length - (currentQuizIndex + 1)));
                         quizLetters.splice(reinsertIndex, 0, currentLetter);
                         
                         nextQuizLetter();
                     } else if (practiceModal.dataset.mode === 'global-practice') {
-                        // 僅將字母重新插入到清單中
                         const reinsertIndex = currentQuizIndex + 1 + Math.floor(Math.random() * (quizLetters.length - (currentQuizIndex + 1)));
                         quizLetters.splice(reinsertIndex, 0, currentLetter);
                         
                         nextQuizLetter();
                     }
-                }, 250); // 短暫延遲
+                }, 250); 
             });
 
 
-            // 移除字母錯誤次數
             async function removeLetterError(studentId, category, letter) {
                 if (!currentClassId) return;
                 const classDocRef = doc(db, `artifacts/${appId}/public/data/classes`, currentClassId);
@@ -711,7 +713,7 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                             if (student.errors[category][letter] > 0) {
                                 student.errors[category][letter]--;
                                 if (student.errors[category][letter] === 0) {
-                                    delete student.errors[category][letter]; // Clean up if count is 0
+                                    delete student.errors[category][letter]; 
                                 }
                             }
                             transaction.update(classDocRef, { students: updatedStudents, lastUpdated: new Date() });
@@ -723,11 +725,11 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 }
             }
             
-            // 測驗進行到下一個字母
             function nextQuizLetter() {
                 currentQuizIndex++;
                 if (currentQuizIndex < quizLetters.length) {
-                    flashcard.textContent = quizLetters[currentQuizIndex];
+                    // --- 修改為使用圖片 ---
+                    updateFlashcardDisplay(quizLetters[currentQuizIndex]);
                     practiceSubtitle.textContent = `第 ${currentQuizIndex + 1} / ${quizLetters.length} 個字母`;
                 } else {
                     practiceModal.classList.add('hidden');
@@ -735,14 +737,12 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 }
             }
             
-            // 關閉測驗模式
             closePracticeButton.addEventListener('click', () => {
                 practiceModal.classList.add('hidden');
                 currentQuizStudent = null;
                 currentQuizCategory = null;
             });
 
-            // Handle quiz category buttons
             quizCategoryButtons.forEach(button => {
                 button.addEventListener('click', (e) => {
                     const category = e.target.dataset.quizCategory;
@@ -750,13 +750,12 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 });
             });
             
-            // 啟動測驗模式
             function openQuizModal(student) {
                 practiceModal.dataset.mode = 'quiz';
                 currentQuizStudent = student;
                 practiceTitle.textContent = `${student.name} 的測驗`;
                 practiceSubtitle.textContent = '請選擇一種測驗類別：';
-                flashcard.textContent = '';
+                flashcard.innerHTML = '';
                 
                 flashcard.classList.add('hidden');
                 correctButton.classList.add('hidden');
@@ -772,14 +771,14 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                  const categoryType = errorCategories[category].type;
                  const lettersToQuiz = categoryType === 'capital' ? allCapitalLetters : allLowercaseLetters;
                  
-                 // Shuffle letters for a random quiz order
                  const shuffledLetters = [...lettersToQuiz].sort(() => Math.random() - 0.5);
                  quizLetters = shuffledLetters;
                  currentQuizIndex = 0;
                  
                  if (quizLetters.length > 0) {
                     practiceSubtitle.textContent = `第 1 / ${quizLetters.length} 個字母`;
-                    flashcard.textContent = quizLetters[0];
+                    // --- 修改為使用圖片 ---
+                    updateFlashcardDisplay(quizLetters[0]);
                     flashcard.classList.remove('hidden');
                     correctButton.classList.remove('hidden');
                     incorrectButton.classList.remove('hidden');
@@ -792,7 +791,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                  practiceModal.classList.remove('hidden');
             }
             
-            // 啟動練習錯誤字母模式 (新邏輯)
             function startPracticeMode(student) {
                  practiceModal.dataset.mode = 'practice';
                  currentQuizStudent = student;
@@ -815,7 +813,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                      return;
                  }
                  
-                 // Shuffle letters for a random practice order
                  for (let i = lettersArray.length - 1; i > 0; i--) {
                      const j = Math.floor(Math.random() * (i + 1));
                      [lettersArray[i], lettersArray[j]] = [lettersArray[j], lettersArray[i]];
@@ -826,11 +823,12 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                  
                  if (quizLetters.length > 0) {
                     practiceSubtitle.textContent = `第 1 / ${quizLetters.length} 個字母`;
-                    flashcard.textContent = quizLetters[0];
+                    // --- 修改為使用圖片 ---
+                    updateFlashcardDisplay(quizLetters[0]);
                     flashcard.classList.remove('hidden');
                     correctButton.classList.remove('hidden');
                     incorrectButton.classList.remove('hidden');
-                    quizCategoryButtons.forEach(btn => btn.classList.add('hidden')); // Hide category buttons
+                    quizCategoryButtons.forEach(btn => btn.classList.add('hidden')); 
                  } else {
                      practiceModal.classList.add('hidden');
                      showMessage('練習結束', '太棒了！目前沒有任何錯誤字母。');
@@ -839,7 +837,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                  practiceModal.classList.remove('hidden');
             }
 
-            // 啟動全班練習模式
             function startGlobalPracticeMode() {
                 practiceModal.dataset.mode = 'global-practice';
                 currentQuizStudent = null;
@@ -869,7 +866,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                     return;
                 }
                 
-                // Shuffle letters for a random practice order
                 for (let i = lettersArray.length - 1; i > 0; i--) {
                     const j = Math.floor(Math.random() * (i + 1));
                     [lettersArray[i], lettersArray[j]] = [lettersArray[j], lettersArray[i]];
@@ -880,7 +876,8 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 
                 if (quizLetters.length > 0) {
                     practiceSubtitle.textContent = `第 1 / ${quizLetters.length} 個字母`;
-                    flashcard.textContent = quizLetters[0];
+                    // --- 修改為使用圖片 ---
+                    updateFlashcardDisplay(quizLetters[0]);
                     flashcard.classList.remove('hidden');
                     correctButton.classList.remove('hidden');
                     incorrectButton.classList.remove('hidden');
@@ -894,14 +891,12 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
             }
 
 
-            // 打開學生詳細資訊模態視窗
             function openStudentDetailModal(student) {
                 currentStudentForSelection = student;
                 modalStudentName.textContent = student.name;
                 studentNotesTextarea.value = student.notes || '';
                 deleteStudentButton.onclick = () => deleteStudent(student.id);
                 
-                // Check if the student has any errors to enable the practice button
                 const hasErrors = Object.values(student.errors || {}).some(categoryErrors => 
                     Object.values(categoryErrors || {}).some(count => count > 0)
                 );
@@ -911,7 +906,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 
                 modalErrorsContent.innerHTML = '';
                 
-                // Display current errors
                 Object.entries(errorCategories).forEach(([catKey, catData]) => {
                     const errors = Object.entries((student.errors || {})[catKey] || {}).filter(([letter, count]) => count > 0);
                     if (errors.length > 0) {
@@ -945,12 +939,10 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 studentDetailModal.classList.remove('hidden');
             }
             
-            // 關閉學生詳細資訊模態視窗
             window.closeStudentDetailModal = () => {
                 studentDetailModal.classList.add('hidden');
             };
 
-            // 渲染全班字母熱點圖
             function renderGlobalLetterStatistics() {
                 if (!currentClassId) return;
                 const globalLetterErrors = allClasses[currentClassId].globalLetterErrors;
@@ -997,7 +989,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 });
             }
             
-            // 增加或減少字母錯誤次數
             async function updateLetterErrors(studentId, category, selectedLetters) {
                 if (!currentClassId) {
                     showMessage('錯誤', '請先選擇或新增班級。');
@@ -1018,13 +1009,11 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                         if (studentIndex > -1) {
                             const student = students[studentIndex];
                             
-                            // Ensure the category object exists
                             student.errors = student.errors || {};
                             if (!student.errors[category]) {
                                 student.errors[category] = {};
                             }
 
-                            // Increment count for all selected letters
                             for (const letter of selectedLetters) {
                                  student.errors[category][letter] = (student.errors[category][letter] || 0) + 1;
                             }
@@ -1042,7 +1031,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 }
             }
             
-            // 顯示全班熱點圖詳細資訊模態視窗
             function showGlobalStatsModal(category, letter) {
                 const studentsWithErrors = allClasses?.[currentClassId]?.globalLetterErrors?.[category]?.[letter] || new Set();
                 globalModalTitle.textContent = `${errorCategories[category].zh}: ${letter}`;
@@ -1069,7 +1057,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 globalStatsModal.classList.remove('hidden');
             }
 
-            // 更新按鈕狀態
             function updateButtonStates() {
                 const hasClass = currentClassId !== null && allClasses[currentClassId];
                 const hasStudents = hasClass && allClasses[currentClassId].students && allClasses[currentClassId].students.length > 0;
@@ -1086,7 +1073,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 globalPracticeButton.classList.toggle('cursor-not-allowed', !hasStudents);
             }
             
-            // 事件監聽器
             studentNamesInput.addEventListener('input', () => {
                 const names = studentNamesInput.value.trim();
                 importNamesButton.disabled = !names || !currentClassId;
@@ -1098,7 +1084,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 switchClass(e.target.value);
             });
             
-            // 老師備註保存
             studentNotesTextarea.addEventListener('change', async () => {
                 const studentId = currentStudentForSelection.id;
                 if (!studentId) return;
@@ -1118,7 +1103,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 }
             });
 
-            // 匯入學生名單
             importNamesButton.addEventListener('click', async () => {
                 if (!currentClassId) {
                     showMessage('錯誤', '請先選擇或新增班級。');
@@ -1159,7 +1143,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 }
             });
             
-            // 新增班級
             addClassButton.addEventListener('click', () => {
                 newClassNameInput.value = '';
                 addClassModal.classList.remove('hidden');
@@ -1189,7 +1172,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 addClassModal.classList.add('hidden');
             });
 
-            // 刪除班級
             deleteClassButton.addEventListener('click', async () => {
                 if (!currentClassId) return;
                 const className = allClasses[currentClassId].name;
@@ -1207,7 +1189,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 }
             });
             
-            // 刪除學生
             async function deleteStudent(studentId) {
                 const student = allClasses[currentClassId].students.find(s => s.id === studentId);
                 if (!student) return;
@@ -1234,7 +1215,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 }
             }
 
-            // 匯出資料
             exportDataButton.addEventListener('click', () => {
                 const dataToExport = JSON.parse(JSON.stringify(allClasses));
                 const dataStr = JSON.stringify(dataToExport, null, 2);
@@ -1249,7 +1229,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 URL.revokeObjectURL(url);
             });
 
-            // 入資料
             importDataButton.addEventListener('click', () => {
                 importFileInput.click();
             });
@@ -1281,7 +1260,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                                      if (classData && classData.name) {
                                          const sanitizedStudents = (classData.students || []).map(student => {
                                              let studentLastUpdated;
-                                             // Check if the lastUpdated value is a valid date string
                                              try {
                                                  const dateValue = student.lastUpdated;
                                                  studentLastUpdated = (dateValue && !isNaN(new Date(dateValue))) ? new Date(dateValue) : new Date();
@@ -1316,11 +1294,9 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 reader.readAsText(file);
             });
 
-            // 關閉模態視窗
             closeMessageModalButton.addEventListener('click', () => messageModal.classList.add('hidden'));
             closeGlobalModalButton.addEventListener('click', () => globalStatsModal.classList.add('hidden'));
             
-            // open letter selection modal
             function openLetterSelectionModal(student, category) {
                 currentStudentForSelection = student;
                 currentSelectedCategory = category;
@@ -1358,7 +1334,6 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 letterSelectionModal.classList.remove('hidden');
             }
 
-            // update selected letters display
             function updateSelectedLettersDisplay() {
                 selectedLettersPills.innerHTML = '';
                 if (tempSelectedLetters.size > 0) {
@@ -1378,12 +1353,10 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 }
             }
 
-            // close letter selection modal
             window.closeLetterSelectionModal = () => {
                 letterSelectionModal.classList.add('hidden');
             };
 
-            // save selection
             saveSelectionModalButton.addEventListener('click', async () => {
                 if (tempSelectedLetters.size === 0) {
                     showMessage('錯誤', '請選擇至少一個字母來記錄錯誤。');
@@ -1394,11 +1367,9 @@ apiKey: "AIzaSyB-uWLq65_JMFoEelySG5Z-w9z-NxPWK3Q",
                 showMessage('成功', '錯誤記錄已儲存！');
             });
             
-            // cancel selection
             cancelSelectionModalButton.addEventListener('click', () => {
                 closeLetterSelectionModal();
             });
-
 
         });
     </script>
